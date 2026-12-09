@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from database.models import StockStatus
-from scraper.base_scraper import BaseScraper, InvalidPageError, ScrapedProduct
+from scraper.base_scraper import BaseScraper, DiscoveredProduct, InvalidPageError, ScrapedProduct
 
 _HANDLE_RE = re.compile(r"/products/([A-Za-z0-9][A-Za-z0-9_-]*)(?:\.js|\.json)?/?$")
 
@@ -46,7 +46,30 @@ def _money(value: Any) -> float | None:
 
 
 class ShopifyScraper(BaseScraper):
-    """Base for Shopify stores. Subclasses only set `brand` and `domains`."""
+    """Base for Shopify stores. Subclasses set `brand`, `domains` and `store_url`."""
+
+    store_url: str = ""  # e.g. "https://delhiwatchcompany.com"; needed for discover_products()
+    max_catalogue_pages = 20  # 250 products per page
+
+    def discover_products(self) -> list[DiscoveredProduct]:
+        """Every product in the store, from Shopify's public /products.json feed."""
+        if not self.store_url:
+            return super().discover_products()
+        found: list[DiscoveredProduct] = []
+        for page in range(1, self.max_catalogue_pages + 1):
+            data = self.fetch_json(f"{self.store_url}/products.json?limit=250&page={page}")
+            products = data.get("products") if isinstance(data, dict) else None
+            if not products:
+                break
+            for product in products:
+                if isinstance(product, dict) and product.get("handle"):
+                    found.append(DiscoveredProduct(
+                        url=f"{self.store_url}/products/{product['handle']}",
+                        name=str(product.get("title") or product["handle"]).strip(),
+                    ))
+        if not found:
+            raise InvalidPageError(f"No products listed at {self.store_url}/products.json")
+        return found
 
     @classmethod
     def is_product_url(cls, url: str) -> bool:

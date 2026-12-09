@@ -12,3 +12,4 @@ from scraper.shopify import ShopifyScraper
 class DWCScraper(ShopifyScraper):
     brand = "DWC"
     domains = frozenset({"delhiwatchcompany.com", "www.delhiwatchcompany.com"})
+    store_url = "https://delhiwatchcompany.com"

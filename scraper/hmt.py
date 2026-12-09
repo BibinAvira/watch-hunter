@@ -25,6 +25,7 @@ from database.models import StockStatus
 from scraper.base_scraper import (
     BaseScraper,
     BlockedError,
+    DiscoveredProduct,
     InvalidPageError,
     ScrapedProduct,
     parse_price,
@@ -33,6 +34,8 @@ from scraper.base_scraper import (
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://hmtwatches.in"
+SITEMAP_URL = f"{BASE_URL}/sitemap.xml"
+_LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>", re.IGNORECASE)
 HMT_HOSTS = {"hmtwatches.in", "www.hmtwatches.in"}
 
 _SLUG_RE = re.compile(r"^/product-(\d+)(?:-([a-z0-9-]+))?/?$", re.IGNORECASE)
@@ -91,6 +94,9 @@ def name_from_url(url: str) -> str | None:
 class HMTScraper(BaseScraper):
     brand = "HMT"
     domains = frozenset(HMT_HOSTS)
+    # Brand-wide monitoring checks ~130 pages per run; 1 s apart keeps a run
+    # around 2-3 minutes while staying gentle on the site.
+    default_request_delay = 1.0
     listing_urls: tuple[str, ...] = (f"{BASE_URL}/",)
     listing_cache_seconds = 300
 
@@ -106,6 +112,22 @@ class HMTScraper(BaseScraper):
     @classmethod
     def is_product_url(cls, url: str) -> bool:
         return product_id_from_url(url) is not None
+
+    @classmethod
+    def is_placeholder_name(cls, name: str, url: str) -> bool:
+        return name == name_from_url(url)
+
+    def discover_products(self) -> list[DiscoveredProduct]:
+        """All products in HMT's sitemap.xml (the site's own index of product pages)."""
+        xml = self.fetch_text(SITEMAP_URL, accept="application/xml,text/xml")
+        found: dict[str, DiscoveredProduct] = {}
+        for url in _LOC_RE.findall(xml):
+            product_id = product_id_from_url(url)
+            if product_id and product_id not in found:
+                found[product_id] = DiscoveredProduct(url=url, name=name_from_url(url) or f"HMT {product_id}")
+        if not found:
+            raise InvalidPageError(f"No product URLs in {SITEMAP_URL}")
+        return list(found.values())
 
     def parse_product(self, url: str) -> ScrapedProduct:
         product_id = product_id_from_url(url)

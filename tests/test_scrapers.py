@@ -214,3 +214,48 @@ def test_seiko_catalogue_follows_shop_link_to_store():
 
 def test_shopify_scrapers_share_base():
     assert issubclass(DWCScraper, ShopifyScraper) and issubclass(SeikoScraper, ShopifyScraper)
+
+
+# ------------------------------------------------------------------ catalogue discovery
+
+SITEMAP = """<?xml version="1.0" encoding="UTF-8"?><urlset>
+<url><loc>https://hmtwatches.in</loc></url>
+<url><loc>https://hmtwatches.in/product-1103-hmt-kohinoor-quartz-b1-grey</loc></url>
+<url><loc>https://hmtwatches.in/product-1246-hmt-pilot-automatic-ls-black</loc></url>
+<url><loc>https://hmtwatches.in/product-1103-hmt-kohinoor-quartz-b1-grey</loc></url>
+</urlset>"""
+
+
+def test_hmt_discovers_products_from_sitemap():
+    scraper = make(HMTScraper, lambda u: Resp(SITEMAP, ctype="application/xml"))
+    found = scraper.discover_products()
+    assert scraper.session.calls == ["https://hmtwatches.in/sitemap.xml"]
+    assert [(p.url.split("/")[-1], p.name) for p in found] == [
+        ("product-1103-hmt-kohinoor-quartz-b1-grey", "HMT Kohinoor Quartz B1 Grey"),
+        ("product-1246-hmt-pilot-automatic-ls-black", "HMT Pilot Automatic Ls Black"),
+    ]
+    assert HMTScraper.is_placeholder_name("HMT Pilot Automatic Ls Black", found[1].url)
+    assert not HMTScraper.is_placeholder_name("My Pilot", found[1].url)
+
+
+def test_hmt_empty_sitemap_is_an_error():
+    with pytest.raises(InvalidPageError, match="No product URLs"):
+        make(HMTScraper, lambda u: Resp("<urlset></urlset>", ctype="application/xml")).discover_products()
+
+
+def test_shopify_discovers_all_pages():
+    pages = {1: '{"products": [{"handle": "dwc-terra", "title": "DWC Terra"}]}',
+             2: '{"products": [{"handle": "vayu-bison", "title": "VAYU BISON"}]}',
+             3: '{"products": []}'}
+    scraper = make(DWCScraper, lambda u: Resp(pages[int(u.rsplit("=", 1)[1])]))
+    found = scraper.discover_products()
+    assert [(p.url, p.name) for p in found] == [
+        ("https://delhiwatchcompany.com/products/dwc-terra", "DWC Terra"),
+        ("https://delhiwatchcompany.com/products/vayu-bison", "VAYU BISON"),
+    ]
+    assert all(DWCScraper.is_product_url(p.url) for p in found)
+
+
+def test_hmt_uses_one_second_delay_by_default():
+    assert HMTScraper(session=Session(lambda u: None)).request_delay == 1.0
+    assert DWCScraper(session=Session(lambda u: None)).request_delay == 2.0

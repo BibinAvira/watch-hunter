@@ -41,6 +41,14 @@ class BlockedError(InvalidPageError):
 
 
 @dataclass(frozen=True, slots=True)
+class DiscoveredProduct:
+    """A product found by browsing a store's catalogue (not yet checked)."""
+
+    url: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class ScrapedProduct:
     brand: str
     name: str
@@ -84,15 +92,16 @@ class BaseScraper(ABC):
 
     brand: ClassVar[str]
     domains: ClassVar[frozenset[str]] = frozenset()
+    default_request_delay: ClassVar[float] = 2.0  # seconds between requests to this site
 
     def __init__(
         self,
         timeout: float = 10,
-        request_delay: float = 2.0,
+        request_delay: float | None = None,
         session: requests.Session | None = None,
     ) -> None:
         self.timeout = timeout
-        self.request_delay = request_delay
+        self.request_delay = self.default_request_delay if request_delay is None else request_delay
         self.session = session or requests.Session()
         self.session.headers.setdefault("User-Agent", USER_AGENT)
         self._last_request = 0.0
@@ -147,6 +156,13 @@ class BaseScraper(ABC):
                 raise BlockedError(f"Site returned a bot-check page instead of data: {url}") from exc
             raise InvalidPageError(f"Response is not valid JSON: {url}") from exc
 
+    def fetch_text(self, url: str, accept: str = "*/*") -> str:
+        """Download any text document (e.g. a sitemap). Same error mapping as fetch_page()."""
+        text = self._get(url, accept=accept).text or ""
+        if not text.strip():
+            raise InvalidPageError(f"Empty response: {url}")
+        return text
+
     def _get(self, url: str, accept: str) -> requests.Response:
         self._wait_politely()
         logger.debug("GET %s", url)
@@ -192,6 +208,19 @@ class BaseScraper(ABC):
         self.close()
 
     # ------------------------------------------------------------ per-website
+
+    @classmethod
+    def is_placeholder_name(cls, name: str, url: str) -> bool:
+        """Whether `name` was only guessed (e.g. from the URL) and may be replaced
+        by the name read from the product page."""
+        return False
+
+    def discover_products(self) -> list[DiscoveredProduct]:
+        """Every product in the store's catalogue, for brand-wide monitoring.
+
+        Optional: scrapers that can't list their catalogue keep this default.
+        """
+        raise NotImplementedError(f"{self.brand} scraper can't list its catalogue")
 
     @abstractmethod
     def parse_product(self, url: str) -> ScrapedProduct:

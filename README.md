@@ -1,6 +1,6 @@
 # Watch Hunter
 
-Watch Hunter watches online stores for HMT, Delhi Watch Company (DWC) and Seiko India. It records each watch's availability and price, and sends you a Telegram message when a watch comes into stock. An HTTP API (FastAPI) exposes the products and their history, for a future Flutter app.
+Watch Hunter watches online stores for HMT (the whole catalogue), Delhi Watch Company (DWC) and Seiko India. It records each watch's availability and price, and sends you a Telegram message when a watch comes into stock. An HTTP API (FastAPI) exposes the products and their history, for a future Flutter app.
 
 **Status: Phase 6.**
 
@@ -122,12 +122,12 @@ cp .env.example .env
 
 ## Watched products
 
-`watched_products.json` is the list of products to monitor. On every run, entries whose URL isn't in the database yet are added. Products can also be added through the API (`POST /products`).
+`watched_products.json` says what to monitor. Products can also be added through the API (`POST /products`). It has two kinds of entry:
 
 ```json
 [
-  { "brand": "HMT",   "name": "Kohinoor Quartz B1 Grey",
-    "url": "https://hmtwatches.in/product-1103-hmt-kohinoor-quartz-b1-grey" },
+  { "brand": "HMT", "all": true,
+    "include": ["kohinoor", "sangam", "tareeq", "himalaya", "janata", "pilot", "stellar dass", "jawan"] },
   { "brand": "DWC",   "name": "Terra",
     "url": "https://delhiwatchcompany.com/products/dwc-terra" },
   { "brand": "Seiko", "name": "5 Sports SKX Redux SRPL83", "category": "Automatic",
@@ -135,7 +135,15 @@ cp .env.example .env
 ]
 ```
 
-`name` is your own label. `category` is optional. `brand` must be one of the supported brands, and the URL must be a product page on that brand's site:
+**A whole brand** (`"all": true`): on every run, the brand's full catalogue is read and any product not yet in the database is added. For HMT that's the site's own `sitemap.xml` (about 126 watches); for DWC and Seiko it's the store's product list. New models are picked up automatically.
+
+- **First import:** every watch's current status is recorded **without alerts**, so you don't get a message for each watch that happens to be in stock.
+- **After that:** you get **Back in stock** when a watch restocks, and **In stock** when a newly listed model appears already available.
+- **Optional `"include": [...]`:** keeps only products whose name or URL contains at least one of these phrases. Matching ignores case and treats `-` as a space, so `"stellar dass"` matches the DASS series but not DASL. Families not on sale yet (e.g. Himalaya) are picked up as soon as HMT lists them.
+- **Optional `"exclude": [...]`:** skips products containing any of these phrases, e.g. `["strap", "bracelet"]` for stores that also sell accessories.
+- **Names:** HMT names are first guessed from the URL, then replaced by the real name from the product page on the first check.
+
+**One product** (`name` + `url`): `name` is your own label and `category` is optional. `brand` must be a supported brand, and the URL must be a product page on that brand's site:
 
 | Brand | Website | Product URL looks like |
 |---|---|---|
@@ -175,7 +183,7 @@ The exit code is `1` only if no product could be checked at all, or if the confi
 - **HMT** reads the product page's `._product-detail-content` block. "Out Of Stock" or a **Notify Me** button means out of stock; **Add To Cart** means in stock. Sometimes the site sends a JavaScript check page instead. The scraper doesn't try to get past it: it uses the product's card on the homepage instead (`Source : listing`).
 - **DWC** and **Seiko India's store** run on Shopify. Every Shopify product has a public JSON version at `/products/<handle>.js`, with an `available` flag and prices. That's far more reliable than reading the page's HTML (`Source : shopify_json`).
 - **Seiko catalogue** (`seikowatches.com/in-en/...`) pages only show a price. If the page has a **Shop Online** link, the scraper checks that store product instead. Without one, the watch isn't sold online and is reported as `OUT_OF_STOCK`.
-- Requests to the same site are spaced 2 seconds apart.
+- Requests to the same site are spaced 1 second apart for HMT and 2 seconds for the others. A full HMT check (~130 pages) takes about 2.5 minutes.
 - Errors are reported per product: timeouts, connection problems, HTTP errors, 404s, rate limiting, empty or invalid pages.
 
 **Adding a brand:** subclass `BaseScraper` (or `ShopifyScraper` if the store runs on Shopify; then you only set `brand` and `domains`), and add the class to `SCRAPER_CLASSES` in `scraper/__init__.py`. The monitor, the API and the brand list pick it up automatically.
@@ -285,7 +293,7 @@ Each run is a fresh, empty Linux machine that:
 Things to know:
 
 - **Timing is approximate.** GitHub schedules use UTC and often start runs a few minutes late when its servers are busy. Occasionally a run is skipped.
-- **Only one run at a time,** so two runs can't overwrite each other's database. Each run is stopped after 8 minutes.
+- **Only one run at a time,** so two runs can't overwrite each other's database. A run takes about 1–3 minutes, depending on how many HMT watches are included, and is stopped after 15.
 - **Losing the saved database** (GitHub deletes caches unused for 7 days, or you delete it under **Actions** → **Caches**) means starting from scratch. The next run re-adds the watchlist, and any watch that's currently in stock triggers one "In stock" alert.
 - **The cached database belongs to GitHub Actions.** A local `python main.py` or a local API uses its own database file. To serve the API with the same data, run the monitor and the API on one server (see below).
 - **Failed runs** (exit code 1) show a red ✗ in the Actions tab, and GitHub emails you by default. Output is under **Actions** → a run → **monitor** → **Run Watch Hunter**.
@@ -297,7 +305,7 @@ Things to know:
 These were GitHub's rules at the time of writing; check [GitHub's Actions billing page](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions) for current numbers.
 
 - **Public repository:** Actions minutes are free. Only the code and `watched_products.json` are public; secrets and the cached database are not.
-- **Private repository:** usage counts against your monthly allowance (2,000 minutes on the Free plan). Each run is billed as at least 1 minute, and every 10 minutes is about 4,300 runs a month. That's more than the free allowance, so either make the repository public or slow the schedule in `watch-monitor.yml`. Every 30 minutes is `*/30 * * * *`, about 1,440 minutes a month.
+- **Private repository:** usage counts against your monthly allowance (2,000 minutes on the Free plan). Each run is billed in whole minutes. With the current watchlist (about 60 watches), a run takes about 2 billable minutes. That's roughly **8,600 minutes a month** at every 10 minutes, **2,900** at every 30 minutes and **1,440** at every hour. Only hourly fits the free plan. On the free plan, make the repository public, or run the monitor on your own computer or a server instead (see below).
 - In **public** repositories, GitHub turns off scheduled workflows after 60 days without commits. If that happens, re-enable the workflow from the Actions tab.
 - Runs come from GitHub's data-centre IP addresses. If hmtwatches.in sends those its bot check page, the HMT scraper uses the homepage listing instead.
 

@@ -3,6 +3,7 @@
 from scraper.base_scraper import (
     BaseScraper,
     BlockedError,
+    DiscoveredProduct,
     FetchError,
     InvalidPageError,
     ScrapedProduct,
@@ -38,6 +39,7 @@ __all__ = [
     "BaseScraper",
     "BlockedError",
     "DWCScraper",
+    "DiscoveredProduct",
     "FetchError",
     "HMTScraper",
     "InvalidPageError",

@@ -86,20 +86,17 @@ def run_database_test() -> bool:
 
 
 def print_result(result: CheckResult) -> None:
+    """One line per product; changes and alerts are marked so they stand out in long runs."""
     product = result.product
+    label = f"{product.brand:<6}| {product.name}"
     if not result.ok:
-        print(f"\n{product.brand} | {product.name}\n  ERROR  : {result.error}\n  URL    : {product.url}")
+        print(f"  ERROR        | {label} | {result.error}")
         return
-    price = f"₹{product.price:,.0f}" if product.price is not None else "unknown"
-    change = f"  (was {product.previous_status})" if result.status_changed else ""
-    alert = f"\n  Alert  : {result.alert.title} ({'sent' if result.alert_sent else 'NOT sent'})" if result.alert else ""
-    print(
-        f"\n{product.brand} | {product.name}\n"
-        f"  Status : {product.current_status}{change}\n"
-        f"  Price  : {price}\n"
-        f"  URL    : {product.url}\n"
-        f"  Source : {result.scraped.source}{alert}"
-    )
+    price = f"₹{product.price:,.0f}" if product.price is not None else "?"
+    note = f"  (was {product.previous_status})" if result.status_changed else ""
+    if result.alert:
+        note += f"  >> ALERT {result.alert.title} ({'sent' if result.alert_sent else 'NOT sent'})"
+    print(f"  {product.current_status:<12} | {label} | {price}{note}")
 
 
 def build_notifiers(config: Config) -> list[Notifier]:
@@ -122,10 +119,10 @@ def run_monitor(config: Config) -> int:
         with Database(config.database_path) as db, MonitorService(
             db, notifiers, timeout=config.request_timeout
         ) as monitor:
-            added = monitor.sync_watchlist(watchlist)
-            if added:
-                logger.info("Added %d new product(s) from %s", added, config.watched_products_path.name)
-            results = monitor.run()
+            sync = monitor.sync_watchlist(watchlist)
+            if sync.added:
+                logger.info("Added %d new product(s)", sync.added)
+            results = monitor.run(quiet_ids=sync.quiet_ids)
     finally:
         for notifier in notifiers:
             notifier.close()

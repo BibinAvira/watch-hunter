@@ -36,6 +36,7 @@ def _host(url: str) -> str:
 class SeikoScraper(ShopifyScraper):
     brand = "Seiko"
     domains = STORE_HOSTS | CATALOGUE_HOSTS
+    store_url = "https://seikowatches.co.in"  # discovery lists the online store
 
     @classmethod
     def is_product_url(cls, url: str) -> bool:

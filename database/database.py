@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS stock_history (
     checked_at  TEXT NOT NULL
 );
 
+-- Small key/value store for bookkeeping (e.g. which brands were imported).
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_stock_history_product
     ON stock_history (product_id, checked_at);
 CREATE INDEX IF NOT EXISTS idx_stock_history_checked_at ON stock_history (checked_at);
@@ -193,6 +199,10 @@ class Database:
         ).fetchall()
         return [BrandSummary(r["brand"], r["product_count"], r["in_stock_count"] or 0) for r in rows]
 
+    def rename_product(self, product_id: int, name: str) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE products SET name = ? WHERE id = ?", (name, product_id))
+
     def touch_product(self, product_id: int) -> None:
         """Record that a product was checked without changing its status or price."""
         with self.conn:
@@ -275,6 +285,20 @@ class Database:
         if product is None:
             raise KeyError(f"No product with id {product_id}")
         return product
+
+    # ------------------------------------------------------------------- meta
+
+    def get_meta(self, key: str) -> str | None:
+        row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else None
+
+    def set_meta(self, key: str, value: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO meta (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
 
     # ---------------------------------------------------------------- history
 
