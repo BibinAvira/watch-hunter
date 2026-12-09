@@ -1,0 +1,66 @@
+name: Watch Monitor
+
+on:
+  schedule:
+    # Every 10 minutes (UTC). GitHub may start scheduled runs a few minutes late.
+    - cron: "*/10 * * * *"
+  # Lets you start a run by hand from the Actions tab.
+  workflow_dispatch:
+
+# The job only needs to read the code. (Caches don't need extra permissions.)
+permissions:
+  contents: read
+
+# Never run two checks at once: they'd race on the saved database.
+concurrency:
+  group: watch-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      # Each run starts on an empty machine. The database (current status of
+      # every product + history) is carried from run to run in the Actions
+      # cache, so "out of stock -> in stock" changes can be detected.
+      - name: Restore database
+        uses: actions/cache/restore@v4
+        with:
+          path: data/watch_hunter.db
+          key: watch-db-${{ github.run_id }}
+          restore-keys: watch-db-
+
+      - name: Run Watch Hunter
+        env:
+          # Values come from Settings → Secrets and variables → Actions.
+          # There is no .env file in CI; config.py reads these environment variables.
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DATABASE_PATH: data/watch_hunter.db
+          LOG_LEVEL: INFO
+          REQUEST_TIMEOUT: "20"
+          PYTHONUNBUFFERED: "1"
+        run: python main.py
+
+      # Saved even if the run failed, so status already recorded isn't lost
+      # (which would re-send alerts). Cache keys are immutable, hence run_id.
+      - name: Save database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/watch_hunter.db
+          key: watch-db-${{ github.run_id }}
