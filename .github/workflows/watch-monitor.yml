@@ -2,8 +2,10 @@ name: Watch Monitor
 
 on:
   schedule:
-    # Every 10 minutes (UTC). GitHub may start scheduled runs a few minutes late.
-    - cron: "*/10 * * * *"
+    # Every 10 minutes, at :03, :13, :23 ... (UTC). Off the busy :00/:10 marks,
+    # where GitHub delays or drops scheduled runs most often. Runs can still
+    # start a few minutes late.
+    - cron: "3-59/10 * * * *"
   # Lets you start a run by hand from the Actions tab.
   workflow_dispatch:
 
