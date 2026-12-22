@@ -10,6 +10,14 @@ For announcements Watch Hunter cannot read automatically (Casio, G-Shock, Sonata
 - The brand must already exist in `sources.json` (Casio, G-Shock, Sonata, Fastrack, Titan and others are there).
 - Adding the same watch again, or one a news feed already found, **merges** into one record: unknown fields are filled, stated values are never overwritten (a conflict is written into `notes`), confidence only goes up.
 
+## Easiest: the add-by-URL helper
+Open the page in your own browser, copy the text that describes the watch, save it to a file (or pipe it in), then:
+```
+python -m tools.add_url --url https://www.casio.com/in/... --brand Casio --title "<name as shown>" --text-file page.txt          # preview
+python -m tools.add_url ... --save                                                                                          # append to curated_releases.json
+```
+The tool never fetches the URL. Size, INR price, reference and sale date are used only when the text states exactly one candidate (several = left unknown, pick with `--size/--price/--reference/--sale-date`); the evidence quote is an exact phrase from your text. `confirmed` is lowered to `reported` off the brand's own domain. After `--save`, commit and push `curated_releases.json`; the scheduled job imports it and sends the alert.
+
 ## Option 1: edit `curated_releases.json` (reviewed in git)
 ```json
 {

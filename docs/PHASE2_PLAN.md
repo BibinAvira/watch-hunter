@@ -252,3 +252,6 @@ You asked for announcements and limited editions before analytics, so the build 
 * **Encrypted backup** (`tools/backup.py`): `BACKUP_PASSPHRASE=... python -m tools.backup backup` / `restore <file> [--force]`. SQLite online-backup snapshot → gzip → AES-256-GCM, key from scrypt (random salt and nonce per file). Passphrase (min 12 chars) comes from the environment only. Restore verifies the passphrase/integrity, checks it is a Watch Hunter database, refuses to overwrite without `--force`, and keeps the old file as `.bak`.
 * **Workflow**: if the repo secret `BACKUP_PASSPHRASE` exists, `watch-intel` writes an encrypted backup once a day (03:xx UTC run, or any manual run) and uploads it as the artifact `watch-hunter-db-encrypted` (14 days). The repo is public, so artifacts are downloadable by any signed-in GitHub user; only the encrypted file is ever uploaded. Without the secret the step is skipped.
 * Added dependency: `cryptography`. Tests: `tests/test_hardening.py`.
+
+### Add-by-URL helper (done)
+`python -m tools.add_url` (see `docs/CURATED.md`): turns text you copied from a page you opened yourself into a validated curated entry. Never fetches the URL. Ambiguous values stay unknown; evidence quotes are exact substrings. Tests: `tests/test_add_url.py` (synthetic text, labelled).
