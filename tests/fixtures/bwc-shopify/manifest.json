@@ -1,0 +1,9 @@
+{
+  "bangalorewatchco_in_products_json_limit_5.json": {
+    "bytes": 51838,
+    "fetched_at": "2026-12-21T09:33:18+00:00",
+    "sha256": "e6a22b20b63ebc18a375b8ec8f062155645cd67eab3f49f571ef523f4fb57f15",
+    "status": 200,
+    "url": "https://bangalorewatchco.in/products.json?limit=5"
+  }
+}

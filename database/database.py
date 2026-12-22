@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from database.migrate import apply_migrations
 from database.models import (
     Product,
     StockHistory,
@@ -103,6 +104,7 @@ class Database:
                 conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(SCHEMA)
             conn.commit()
+            apply_migrations(conn)
         except sqlite3.Error:
             logger.exception("Failed to initialise database at %s", self.path)
             raise

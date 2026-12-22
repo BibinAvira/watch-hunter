@@ -10,6 +10,17 @@ Watch Hunter watches online stores for HMT (the whole catalogue), Delhi Watch Co
 - **Automation:** GitHub Actions runs a check every 10 minutes and keeps the database between runs.
 - **API:** a REST API for apps.
 
+## Phase 2 (in progress): releases, limited editions, community intel
+
+Plan: [docs/PHASE2_PLAN.md](docs/PHASE2_PLAN.md). Sources and what was verified or dropped: [docs/SOURCES.md](docs/SOURCES.md).
+
+- **Milestone 1 (done):** `sources.json` (all external sources, validated by `intel/config.py`), additive database migrations (`database/migrations/`), a polite HTTP client (`intel/http.py`) and recorded test fixtures (`tests/fixtures/`, recorded with `python -m tools.record_fixture`).
+- **Announcements and limited editions (working):** `python -m intel.run --task news` reads the watch news feeds and Titan's press releases and stores limited editions with source links and confidence. `python -m intel.run --show` lists them. Not in the API or Telegram yet.
+- **Curated entries:** add limited editions you read in your browser (Casio, G-Shock, Instagram ...) via `curated_releases.json` or `POST /admin/releases`; see [docs/CURATED.md](docs/CURATED.md).
+- **Lifecycle and reminders:** editions linked to a watched product move to on sale / sold out from its stock history; Telegram alerts for both (with how long it lasted) and 24 h / 1 h sale reminders in IST. These run right after each 10-minute stock check via a guarded hook in `main.py` (`PHASE2_HOOKS=0` turns it off).
+- **Selling-time analytics:** `GET /products/{id}/stock-stats` and `GET /brands/{id}/stock-stats` (in-stock windows, sell-out time, restock patterns by IST hour/weekday; limited vs regular per brand), built from the existing stock history.
+- Phase 1 behaviour is unchanged: same tables, endpoints, alerts and 10-minute job.
+
 ## Architecture
 
 ```
@@ -332,3 +343,6 @@ Set `DATABASE_PATH` to the same file for both. With this setup, disable the GitH
 - **Phase 5:** automatic runs on GitHub Actions ✅
 - **Phase 6:** DWC and Seiko scrapers, FastAPI layer, service layer, tests ✅
 - **Next:** Flutter app: user accounts, per-user wishlists, push notifications (see docs/API.md)
+
+### Backups
+Set a GitHub secret `BACKUP_PASSPHRASE` (12+ characters; keep a copy somewhere safe, a lost passphrase cannot be recovered) to get a daily encrypted database backup as a workflow artifact. Restore with `BACKUP_PASSPHRASE=... python -m tools.backup restore watch-hunter.db.enc --db data/watch_hunter.db --force`. See `docs/PHASE2_PLAN.md`.

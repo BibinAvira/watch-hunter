@@ -40,6 +40,9 @@ class TelegramNotifier(Notifier):
     def notify(self, alert: StockAlert) -> bool:
         return self.send_message(format_alert(alert))
 
+    def send(self, message) -> bool:
+        return self.send_message(message.as_text())
+
     def send_message(self, message: str) -> bool:
         """Send a text message. Returns True on success, False on any failure."""
         if not message or not message.strip():

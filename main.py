@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 
@@ -140,6 +141,21 @@ def run_monitor(config: Config) -> int:
     return 1 if failures == len(results) else 0
 
 
+def run_phase2_hooks(config: Config) -> None:
+    """Phase 2 work that must follow each stock check (limited-edition lifecycle, sale reminders).
+
+    Never raises and never changes the stock job's exit code. Set PHASE2_HOOKS=0 to switch it off.
+    """
+    if os.getenv("PHASE2_HOOKS", "1").strip() == "0":
+        return
+    try:
+        from intel.post_monitor import run_post_monitor
+
+        run_post_monitor(config)
+    except Exception:  # noqa: BLE001 - must never affect the Phase 1 job
+        logger.exception("Phase 2 post-monitor step failed (the stock check itself is unaffected)")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Watch Hunter: check watched products once")
     parser.add_argument("--db-test", action="store_true",
@@ -157,7 +173,9 @@ def main() -> int:
         logger.error("Configuration error: %s", exc)
         return 1
     setup_logging(config.log_level)
-    return run_monitor(config)
+    exit_code = run_monitor(config)
+    run_phase2_hooks(config)
+    return exit_code
 
 
 if __name__ == "__main__":

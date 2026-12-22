@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.dependencies import get_settings
-from api.routers import history, meta, products
+from api.routers import admin, editions, history, meta, products, stock_stats
 from api.routers.meta import API_VERSION
 from config import Config
 from database import Database
@@ -36,7 +36,7 @@ def create_app(settings: Config | None = None) -> FastAPI:
     app = FastAPI(
         title="Watch Hunter API",
         version=API_VERSION,
-        description="Watched products, stock status, and price/availability history.",
+        description="Watched products, stock status, price/availability history, releases and limited editions.",
         lifespan=lifespan,
     )
     app.state.settings = settings
@@ -54,6 +54,9 @@ def create_app(settings: Config | None = None) -> FastAPI:
     app.include_router(products.router)
     app.include_router(history.router)
     app.include_router(meta.router)
+    app.include_router(editions.router)
+    app.include_router(stock_stats.router)
+    app.include_router(admin.router)
     return app
 
 

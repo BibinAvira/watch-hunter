@@ -1,0 +1,30 @@
+{
+  "www_titancompany_in_media_news.html": {
+    "bytes": 64459,
+    "fetched_at": "2026-12-22T06:35:34+00:00",
+    "sha256": "b91c094cabd0e6088a3a22758c26ef037da484b7a5f881b4a3ef415e5d6e1162",
+    "status": 200,
+    "url": "https://www.titancompany.in/media/news"
+  },
+  "www_titancompany_in_news.html": {
+    "bytes": 60413,
+    "fetched_at": "2026-12-22T06:35:10+00:00",
+    "sha256": "8dd10c7726d33053118d029ad027d3ec0accfa84d93705fbfb518045b66c18fb",
+    "status": 200,
+    "url": "https://www.titancompany.in/news"
+  },
+  "www_titancompany_in_news_titan_launches_india_first_flying_tourbillon_timepiece.html": {
+    "bytes": 85184,
+    "fetched_at": "2026-12-22T06:35:13+00:00",
+    "sha256": "dc2ab8002f3d3c1f4b905f7de4509383ba803e709200cbcef1b75169a8b5c8b8",
+    "status": 200,
+    "url": "https://www.titancompany.in/news/titan-launches-india-first-flying-tourbillon-timepiece"
+  },
+  "www_titancompany_in_news_titan_launches_stellar_20_cosmic_inspired_watch_collection.html": {
+    "bytes": 86977,
+    "fetched_at": "2026-12-22T06:35:17+00:00",
+    "sha256": "49bb106ae76ddd581254e688d08b052d29c90e3fa6ba9f764b0ea23951c91a8d",
+    "status": 200,
+    "url": "https://www.titancompany.in/news/titan-launches-stellar-20-cosmic-inspired-watch-collection"
+  }
+}

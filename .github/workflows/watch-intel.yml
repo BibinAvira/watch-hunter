@@ -1,0 +1,102 @@
+name: Watch Intel
+
+# Announcements and limited editions: reads the watch news feeds and Titan's
+# press releases, stores limited editions, and sends a Telegram alert for each
+# new one. Each source has its own poll interval (sources.json), so running every
+# 30 minutes does not mean every source is fetched every 30 minutes.
+
+on:
+  schedule:
+    # :17 and :47 UTC. Off the busy :00/:30 marks and off the stock job's :03/:13/... ticks.
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Ignore poll intervals and fetch every source now"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# SAME group as watch-monitor.yml: the two workflows share one SQLite database,
+# so they must never run at the same time. GitHub keeps one pending run per
+# group, so a long run here can make one 10-minute stock tick get skipped; the
+# job is therefore kept short (timeout below).
+concurrency:
+  group: watch-monitor
+  cancel-in-progress: false
+
+jobs:
+  intel:
+    runs-on: ubuntu-latest
+    # The very first run walks back through older Titan press releases (about 4 minutes).
+    timeout-minutes: 12
+    env:
+      # Only used by the backup step; lets the step test whether the secret exists (secrets can't be tested in `if`).
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      # Same cache key prefix and path as the stock job: one shared database.
+      - name: Restore database
+        uses: actions/cache/restore@v4
+        with:
+          path: data/watch_hunter.db
+          key: watch-db-${{ github.run_id }}
+          restore-keys: watch-db-
+
+      - name: Fetch announcements and send alerts
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DATABASE_PATH: data/watch_hunter.db
+          LOG_LEVEL: INFO
+          REQUEST_TIMEOUT: "20"
+          PYTHONUNBUFFERED: "1"
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            python -m intel.run --task all --force
+          else
+            python -m intel.run --task all
+          fi
+
+      # Daily encrypted backup (needs the BACKUP_PASSPHRASE secret; skipped without it). The repo is public, so the
+      # artifact is AES-256-GCM encrypted: unreadable without the passphrase. Runs once a day on the 03:xx UTC :17 tick.
+      - name: Encrypted backup
+        if: always() && env.BACKUP_PASSPHRASE != ''
+        run: |
+          # Daily on the 03:xx UTC :17 run, or whenever the workflow is started by hand.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "03" ]; then
+            if [ -f data/watch_hunter.db ]; then
+              python -m tools.backup backup --db data/watch_hunter.db --out watch-hunter.db.enc
+            fi
+          fi
+
+      - name: Upload encrypted backup
+        if: always() && hashFiles('watch-hunter.db.enc') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-hunter-db-encrypted
+          path: watch-hunter.db.enc
+          retention-days: 14
+
+      # Saved even on failure so alerts already sent are not repeated.
+      - name: Save database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/watch_hunter.db
+          key: watch-db-${{ github.run_id }}

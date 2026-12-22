@@ -1,0 +1,9 @@
+{
+  "seikowatches_co_in_products_json_limit_5.json": {
+    "bytes": 25180,
+    "fetched_at": "2026-12-21T09:33:18+00:00",
+    "sha256": "8046d3f66976d0e57669f808fd54c028291cabf2ba74a501059270a2338abda0",
+    "status": 200,
+    "url": "https://seikowatches.co.in/products.json?limit=5"
+  }
+}

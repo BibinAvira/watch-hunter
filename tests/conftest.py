@@ -68,3 +68,14 @@ def db(db_path: Path):
 @pytest.fixture
 def settings(db_path: Path) -> Config:
     return Config(telegram_bot_token="", telegram_chat_id="", database_path=db_path)
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Tests must never touch the network: any real socket connection fails the test."""
+    import socket
+
+    def blocked(self, *args, **kwargs):
+        raise RuntimeError(f"Network access attempted in a test: {args}")
+
+    monkeypatch.setattr(socket.socket, "connect", blocked)

@@ -38,4 +38,16 @@ def require_api_key(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing or invalid X-API-Key header")
 
 
+def require_admin_key(
+    request: Request,
+    x_admin_key: Annotated[str | None, Header()] = None,
+) -> None:
+    """Protects /admin/*. Unlike require_api_key this FAILS CLOSED: with no ADMIN_API_KEY configured the admin API is off."""
+    expected = request.app.state.settings.admin_api_key
+    if not expected:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Admin API is disabled: ADMIN_API_KEY is not set")
+    if not (x_admin_key and secrets.compare_digest(x_admin_key, expected)):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing or invalid X-Admin-Key header")
+
+
 DB = Annotated[Database, Depends(get_db)]

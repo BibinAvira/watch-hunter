@@ -27,7 +27,7 @@ def seeded(settings):
 
 
 def test_health(client):
-    assert client.get("/health").json() == {"status": "ok", "version": "1.0.0", "products": 0}
+    assert client.get("/health").json() == {"status": "ok", "version": "1.1.0", "products": 0}
 
 
 def test_list_products_with_filters_and_pagination(client, seeded):

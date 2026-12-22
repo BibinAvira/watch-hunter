@@ -1,0 +1,4 @@
+{
+  "_help": "Reviewed manual entries. See docs/CURATED.md. Add only facts the source_url states; leave everything else out (it is stored as unknown).",
+  "entries": []
+}

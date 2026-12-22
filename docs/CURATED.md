@@ -1,0 +1,39 @@
+# Adding limited editions by hand
+
+For announcements Watch Hunter cannot read automatically (Casio, G-Shock, Sonata, Fastrack pages block automated access; Instagram and newsletters are never scraped). You read the page in your own browser and enter what it says.
+
+## Rules
+- **`source_url` and `confidence` are required.** The URL must be `https`.
+- **Only enter what the page states.** Leave other fields out; they are stored as "unknown". Never estimate a date, price or edition size.
+- `confidence`: `confirmed` = the brand's own page or announcement. `reported` = a retailer or news site. `rumoured` = community talk only. A `confirmed` entry whose URL is not on the brand's own domains is stored as `reported`.
+- Times need a UTC offset, India is `+05:30`: `"sale_datetime": "2027-01-05T12:00:00+05:30"`. If only a date is shown use `"sale_date": "2027-01-05"`.
+- The brand must already exist in `sources.json` (Casio, G-Shock, Sonata, Fastrack, Titan and others are there).
+- Adding the same watch again, or one a news feed already found, **merges** into one record: unknown fields are filled, stated values are never overwritten (a conflict is written into `notes`), confidence only goes up.
+
+## Option 1: edit `curated_releases.json` (reviewed in git)
+```json
+{
+  "entries": [
+    {
+      "brand": "Casio",
+      "title": "<name exactly as the page shows it>",
+      "reference": "<reference code if shown>",
+      "edition_size": 5000,
+      "price_inr": 12995,
+      "sale_channel": "boutique",
+      "source_url": "https://www.casio.com/in/watches/gshock/products/collection/special/",
+      "confidence": "confirmed",
+      "evidence_quote": "<the exact words on the page>"
+    }
+  ]
+}
+```
+Entries are imported by `python -m intel.run --task curated` and by the scheduled `--task all` job. New ones trigger the usual Telegram alert. Also optional: `status` (only if the source says so, e.g. `sold_out`; statuses only move forward) and `product_url` (a product you already watch, so its stock history drives `on_sale`/`sold_out` automatically). Fields: `brand`, `title`, `model`, `reference`, `edition_size`, `price_inr`, `announce_date`, `sale_date`, `sale_datetime`, `sale_channel` (`brand_site | boutique | retailer | raffle | pre_order | other`), `region_available_in_india`, `source_url`, `confidence`, `evidence_quote`, `notes`.
+
+## Option 2: `POST /admin/releases`
+Set `ADMIN_API_KEY` on the server (a separate secret from `API_KEY`). With no key set the endpoint is **off** (503).
+```
+curl -X POST https://<host>/admin/releases -H "X-Admin-Key: $ADMIN_API_KEY" -H "Content-Type: application/json" \
+  -d '{"brand":"Casio","title":"...","source_url":"https://...","confidence":"reported"}'
+```
+`201` created, `200` merged into an existing record, `400` unknown brand, `401` wrong key, `422` invalid entry.

@@ -30,6 +30,12 @@ class Config:
     api_key: str = ""
     # API: browser origins allowed to call the API (e.g. a Flutter web build).
     cors_origins: tuple[str, ...] = ()
+    # Admin API (POST /admin/*): a SEPARATE key from api_key, and disabled when unset.
+    admin_api_key: str = ""
+    # Phase 2 alert types to switch off, e.g. DISABLED_ALERT_TYPES=sale_reminder_24h,weekly_digest
+    disabled_alert_types: tuple[str, ...] = ()
+    # Brands whose new listings trigger an alert (FOLLOWED_BRANDS=Titan,Seiko). Empty = every brand with a store source.
+    followed_brands: tuple[str, ...] = ()
 
     @property
     def telegram_enabled(self) -> bool:
@@ -81,6 +87,9 @@ def load_config(env_file: Path | None = None, require_telegram: bool = True) -> 
         request_timeout=timeout,
         watched_products_path=Path(watched_path) if watched_path else DEFAULT_WATCHED_PRODUCTS_PATH,
         api_key=os.getenv("API_KEY", "").strip(),
+        admin_api_key=os.getenv("ADMIN_API_KEY", "").strip(),
+        followed_brands=tuple(b.strip() for b in os.getenv("FOLLOWED_BRANDS", "").split(",") if b.strip()),
+        disabled_alert_types=tuple(t.strip() for t in os.getenv("DISABLED_ALERT_TYPES", "").split(",") if t.strip()),
         cors_origins=tuple(
             o.strip() for o in os.getenv("API_CORS_ORIGINS", "").split(",") if o.strip()
         ),

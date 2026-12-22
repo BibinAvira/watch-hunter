@@ -121,6 +121,11 @@ class BrandOut(BaseModel):
     product_count: int
     in_stock_count: int
     supported: bool = Field(description="Whether Watch Hunter has a scraper for this brand")
+    # Added in API 1.1.0 (null when the brand is not in the brands table yet):
+    id: int | None = Field(default=None, description="Brand id, used by /brands/{id}/...")
+    country: str | None = None
+    is_indian: bool | None = None
+    website: str | None = None
 
 
 class HealthOut(BaseModel):

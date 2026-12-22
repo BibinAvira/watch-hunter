@@ -1,0 +1,294 @@
+{
+  "brands": [
+    {
+      "name": "HMT",
+      "country": "India",
+      "is_indian": true,
+      "website": "https://hmtwatches.in",
+      "official_domains": [
+        "hmtwatches.in"
+      ]
+    },
+    {
+      "name": "DWC",
+      "country": "India",
+      "is_indian": true,
+      "website": "https://delhiwatchcompany.com",
+      "official_domains": [
+        "delhiwatchcompany.com"
+      ]
+    },
+    {
+      "name": "Seiko",
+      "country": "Japan",
+      "is_indian": false,
+      "website": "https://seikowatches.co.in",
+      "official_domains": [
+        "seikowatches.co.in",
+        "seikowatches.com"
+      ]
+    },
+    {
+      "name": "Bangalore Watch Company",
+      "country": "India",
+      "is_indian": true,
+      "website": "https://www.bangalorewatchco.in",
+      "official_domains": [
+        "bangalorewatchco.in"
+      ]
+    },
+    {
+      "name": "Jaipur Watch Company",
+      "country": "India",
+      "is_indian": true,
+      "website": "https://jaipur.watch",
+      "official_domains": [
+        "jaipur.watch"
+      ]
+    },
+    {
+      "name": "Timex",
+      "country": "United States",
+      "is_indian": false,
+      "website": "https://shop.timexindia.com",
+      "official_domains": [
+        "timexindia.com"
+      ]
+    },
+    {
+      "name": "Titan",
+      "country": "India",
+      "is_indian": true,
+      "website": "https://www.titan.co.in",
+      "official_domains": [
+        "titan.co.in",
+        "titancompany.in"
+      ]
+    },
+    {
+      "name": "Sonata",
+      "country": "India",
+      "is_indian": true,
+      "website": "https://www.sonatawatches.in",
+      "official_domains": [
+        "sonatawatches.in"
+      ]
+    },
+    {
+      "name": "Fastrack",
+      "country": "India",
+      "is_indian": true,
+      "website": "https://www.fastrack.in",
+      "official_domains": [
+        "fastrack.in"
+      ]
+    },
+    {
+      "name": "Casio",
+      "country": "Japan",
+      "is_indian": false,
+      "website": "https://www.casio.com/in/",
+      "official_domains": [
+        "casio.com",
+        "casio.co.in"
+      ]
+    },
+    {
+      "name": "G-Shock",
+      "country": "Japan",
+      "is_indian": false,
+      "website": "https://gshock.casio.com/in/",
+      "official_domains": [
+        "gshock.casio.com"
+      ]
+    },
+    {
+      "name": "Citizen",
+      "country": "Japan",
+      "is_indian": false,
+      "official_domains": []
+    },
+    {
+      "name": "Orient",
+      "country": "Japan",
+      "is_indian": false,
+      "official_domains": []
+    },
+    {
+      "name": "Swatch",
+      "country": "Switzerland",
+      "is_indian": false,
+      "official_domains": []
+    }
+  ],
+  "sources": [
+    {
+      "id": "hmt-site",
+      "type": "html",
+      "brand": "HMT",
+      "url": "https://hmtwatches.in/sitemap.xml",
+      "poll_interval_minutes": 30,
+      "enabled": true,
+      "trust": "official",
+      "notes": "Phase 1 already scrapes HMT. Discovery diffs the sitemap's product pages (the site's own index). robots.txt allows everything.",
+      "verified_on": "2026-12-21",
+      "options": {
+        "parser": "hmt-sitemap"
+      }
+    },
+    {
+      "id": "titan-news",
+      "type": "html",
+      "brand": "Titan",
+      "url": "https://www.titancompany.in/media/news",
+      "poll_interval_minutes": 60,
+      "enabled": true,
+      "trust": "official",
+      "verified_on": "2026-12-22",
+      "options": {
+        "parser": "titan-news"
+      },
+      "notes": "Titan Company's own press-release listing (robots.txt allows /media/news and /news/*). Pages show no publication date, so dates are stored as unknown. Lists jewellery/eyecare too; only watch-related titles are processed."
+    },
+    {
+      "id": "dwc-shopify",
+      "type": "shopify",
+      "brand": "DWC",
+      "url": "https://delhiwatchcompany.com",
+      "poll_interval_minutes": 30,
+      "enabled": true,
+      "trust": "official",
+      "notes": "Shopify /products.json; robots.txt allows it. Store terms contain Shopify's generic 'spider, crawl, or scrape' clause; Phase 1 already reads this store, at low volume.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "seiko-in-shopify",
+      "type": "shopify",
+      "brand": "Seiko",
+      "url": "https://seikowatches.co.in",
+      "poll_interval_minutes": 30,
+      "enabled": true,
+      "trust": "official",
+      "notes": "Shopify /products.json. robots.txt allows it.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "bwc-shopify",
+      "type": "shopify",
+      "brand": "Bangalore Watch Company",
+      "url": "https://bangalorewatchco.in",
+      "poll_interval_minutes": 30,
+      "enabled": true,
+      "trust": "official",
+      "notes": "Shopify /products.json. Uses a 'pre-order' tag and a future published_at for upcoming drops.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "jwc-shopify",
+      "type": "shopify",
+      "brand": "Jaipur Watch Company",
+      "url": "https://jaipur.watch",
+      "poll_interval_minutes": 30,
+      "enabled": false,
+      "trust": "official",
+      "notes": "DISABLED pending a decision. Reachable, robots.txt allows /products.json, but the store's terms (Shopify's standard template) say users may not 'spider, crawl, or scrape'. Same clause as DWC, which Phase 1 already reads. Many small-batch limited editions, so likely worth enabling.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "timex-in-shopify",
+      "type": "shopify",
+      "brand": "Timex",
+      "url": "https://shop.timexindia.com",
+      "poll_interval_minutes": 60,
+      "enabled": false,
+      "trust": "official",
+      "notes": "DISABLED: Timex India's terms explicitly prohibit 'data mining, robots, or similar data gathering and extraction tools'. robots.txt would allow it, but the terms do not. Re-enable only with the owner's permission.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "justintime-shopify",
+      "type": "shopify",
+      "brand": null,
+      "url": "https://justintime.in",
+      "poll_interval_minutes": 60,
+      "enabled": false,
+      "trust": "retailer",
+      "notes": "Verified (Shopify, robots allows /products.json) but multi-brand and large. Left disabled until Milestone 3 measures the catalogue size.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "ablogtowatch-rss",
+      "type": "rss",
+      "brand": null,
+      "url": "https://www.ablogtowatch.com/feed/",
+      "poll_interval_minutes": 60,
+      "enabled": true,
+      "trust": "news",
+      "notes": "Watch news RSS; ETag supported.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "fratello-rss",
+      "type": "rss",
+      "brand": null,
+      "url": "https://www.fratellowatches.com/feed/",
+      "poll_interval_minutes": 60,
+      "enabled": true,
+      "trust": "news",
+      "notes": "Watch news RSS.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "monochrome-rss",
+      "type": "rss",
+      "brand": null,
+      "url": "https://monochrome-watches.com/feed/",
+      "poll_interval_minutes": 60,
+      "enabled": true,
+      "trust": "news",
+      "notes": "Watch news RSS; ETag supported.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "timeandtide-rss",
+      "type": "rss",
+      "brand": null,
+      "url": "https://timeandtidewatches.com/feed/",
+      "poll_interval_minutes": 60,
+      "enabled": true,
+      "trust": "news",
+      "notes": "Watch news RSS.",
+      "verified_on": "2026-12-21"
+    },
+    {
+      "id": "reddit-watches",
+      "type": "reddit",
+      "brand": null,
+      "url": "https://www.reddit.com/r/Watches/",
+      "poll_interval_minutes": 180,
+      "enabled": false,
+      "trust": "community",
+      "notes": "DISABLED. reddit.com/robots.txt disallows all automated access; only the official OAuth API is allowed, and no API credentials exist yet. See docs/SOURCES.md."
+    },
+    {
+      "id": "reddit-watchesindia",
+      "type": "reddit",
+      "brand": null,
+      "url": "https://www.reddit.com/r/watchesindia/",
+      "poll_interval_minutes": 180,
+      "enabled": false,
+      "trust": "community",
+      "notes": "DISABLED, same reason. Subreddit existence is not verified (could not be checked without breaking robots.txt)."
+    },
+    {
+      "id": "curated-releases",
+      "type": "manual",
+      "brand": null,
+      "url": "curated_releases.json",
+      "poll_interval_minutes": 60,
+      "enabled": true,
+      "trust": "news",
+      "notes": "Reviewed manual entries (Instagram/newsletter announcements). Each entry carries its own source_url and confidence."
+    }
+  ]
+}
