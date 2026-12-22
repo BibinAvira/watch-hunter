@@ -13,6 +13,7 @@ How it works:
 * The evidence quote is an exact phrase from your text, or absent. Nothing is estimated.
 * Without --save you only get a preview. With --save the entry is validated and appended to curated_releases.json; commit and
   push that file and the scheduled job imports it and sends the usual Telegram alert.
+* --community: for a Reddit/forum thread you read yourself. Stored as source type `community` and always `rumoured`.
 * confidence: default `reported`. `confirmed` is kept only on the brand's own domain (the importer lowers it otherwise, and so
   does this tool, so the preview shows the real value).
 """
@@ -47,7 +48,8 @@ def _one(found: list, label: str, notes: list[str]):
 
 def build_entry(*, url: str, brand: str, title: str, text: str, confidence: str = "reported", config=None,
                 size: int | None = None, price: float | None = None, reference: str | None = None,
-                sale_date: str | None = None, channel: str | None = None, notes: str | None = None) -> tuple[CuratedEntry, list[str]]:
+                sale_date: str | None = None, channel: str | None = None, notes: str | None = None,
+                source_type: str = "curated") -> tuple[CuratedEntry, list[str]]:
     config = config or load_sources()
     brand_cfg = config.brand(brand)
     if brand_cfg is None:
@@ -83,13 +85,16 @@ def build_entry(*, url: str, brand: str, title: str, text: str, confidence: str 
                 quote = cand[:500]
                 break
 
+    if source_type == "community" and confidence != "rumoured":
+        messages.append(f"confidence set to 'rumoured': community talk is never more than a rumour (you passed '{confidence}')")
+        confidence = "rumoured"
     if confidence == "confirmed" and not config.is_official_url(brand_cfg.name, url):
         messages.append(f"confidence lowered from 'confirmed' to 'reported': {url} is not an official {brand_cfg.name} domain")
         confidence = "reported"
     try:
         entry = CuratedEntry(brand=brand_cfg.name, title=title, reference=reference, edition_size=size, price_inr=price,
                              sale_date=sale_date, sale_channel=channel, source_url=url, confidence=confidence,
-                             evidence_quote=quote, notes=notes)
+                             evidence_quote=quote, notes=notes, source_type=source_type)
     except ValidationError as exc:
         raise AddUrlError(str(exc)) from exc
     return entry, messages
@@ -109,7 +114,7 @@ def save_entry(entry: CuratedEntry, path: Path = DEFAULT_CURATED_PATH) -> bool:
 def render(entry: CuratedEntry) -> str:
     rows = [("brand", entry.brand), ("title", entry.title), ("reference", entry.reference), ("edition size", entry.edition_size),
             ("price (INR)", entry.price_inr), ("sale date (IST)", entry.sale_date), ("channel", entry.sale_channel),
-            ("confidence", entry.confidence), ("source", entry.source_url), ("evidence", entry.evidence_quote)]
+            ("confidence", entry.confidence), ("source type", entry.source_type), ("source", entry.source_url), ("evidence", entry.evidence_quote)]
     return "\n".join(f"  {k:<16}{'unknown' if v is None else v}" for k, v in rows)
 
 
@@ -119,21 +124,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--brand", required=True)
     p.add_argument("--title", required=True, help="the watch's name exactly as the page shows it")
     p.add_argument("--text-file", help="file with the text you copied from the page (default: read stdin if piped)")
-    p.add_argument("--confidence", choices=["confirmed", "reported", "rumoured"], default="reported")
+    p.add_argument("--confidence", choices=["confirmed", "reported", "rumoured"], help="default: reported (rumoured with --community)")
     p.add_argument("--size", type=int)
     p.add_argument("--price", type=float)
     p.add_argument("--reference")
     p.add_argument("--sale-date", help="YYYY-MM-DD, India date")
     p.add_argument("--channel", choices=["brand_site", "boutique", "retailer", "raffle", "pre_order", "other"])
     p.add_argument("--notes")
+    p.add_argument("--community", action="store_true",
+                   help="the source is a forum / Reddit thread you read: stored as source type 'community', confidence 'rumoured'")
     p.add_argument("--save", action="store_true", help="append to curated_releases.json (default: preview only)")
     p.add_argument("--curated-file", default=str(DEFAULT_CURATED_PATH))
     args = p.parse_args(argv)
     text = Path(args.text_file).read_text(encoding="utf-8") if args.text_file else ("" if sys.stdin.isatty() else sys.stdin.read())
     try:
-        entry, messages = build_entry(url=args.url, brand=args.brand, title=args.title, text=text, confidence=args.confidence,
+        entry, messages = build_entry(url=args.url, brand=args.brand, title=args.title, text=text,
+                                      confidence=args.confidence or ("rumoured" if args.community else "reported"),
                                       size=args.size, price=args.price, reference=args.reference, sale_date=args.sale_date,
-                                      channel=args.channel, notes=args.notes)
+                                      channel=args.channel, notes=args.notes,
+                                      source_type="community" if args.community else "curated")
         print(render(entry))
         for m in messages:
             print(f"  note: {m}")

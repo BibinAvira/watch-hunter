@@ -80,3 +80,25 @@ def test_cli_preview_does_not_write_and_save_does(tmp_path, capsys):
     path.write_text('{"entries": []}')
     assert au.main(base + ["--save"]) == 0 and len(json.loads(path.read_text())["entries"]) == 1
     assert au.main(["--url", URL, "--brand", "Nope", "--title", "abc", "--text-file", str(page)]) == 1
+
+
+def test_community_post_is_always_rumoured_and_typed_community(tmp_path, db):
+    entry, notes = build(url="https://forum.example.test/thread/1", source_type="community", confidence="confirmed")
+    assert entry.confidence == "rumoured" and entry.source_type == "community" and any("rumour" in n for n in notes)
+    path = tmp_path / "c.json"
+    path.write_text('{"entries": []}')
+    au.save_entry(entry, path)
+    sync_brands(db.conn, CONFIG)
+    sync_sources(db.conn, CONFIG)
+    import_curated_file(db.conn, CONFIG, path)
+    assert db.conn.execute("SELECT confidence FROM limited_editions").fetchone()[0] == "rumoured"
+    assert db.conn.execute("SELECT source_type FROM limited_edition_sources").fetchone()[0] == "community"
+
+
+def test_importer_forces_rumoured_for_community_entries(db):
+    from editions.curated import CuratedEntry, import_entry
+    sync_brands(db.conn, CONFIG)
+    e = CuratedEntry(brand="Casio", title="Synthetic community entry", source_url="https://www.casio.com/in/x",
+                     source_type="community", confidence="confirmed")
+    _, _, used = import_entry(db.conn, CONFIG, e)
+    assert used == "rumoured"

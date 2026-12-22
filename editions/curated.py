@@ -50,6 +50,8 @@ class CuratedEntry(BaseModel):
         default=None, description="Only when the source says so (e.g. 'sold out'); statuses never move backwards")
     product_url: str | None = Field(default=None, description="Watched Phase 1 product page: links stock history to this edition")
     source_url: str
+    source_type: Literal["curated", "community"] = Field(
+        default="curated", description="'community' = a forum/Reddit thread you read; always stored as 'rumoured'")
     confidence: Confidence
     evidence_quote: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=500)
@@ -101,6 +103,9 @@ def import_entry(conn: sqlite3.Connection, config: SourcesConfig, entry: Curated
     if brand is None:
         raise CuratedError(f"Unknown brand {entry.brand!r}: add it to sources.json first")
     confidence = entry.confidence
+    if entry.source_type == "community" and confidence != "rumoured":
+        logger.warning("Curated %r is community talk: confidence %r stored as 'rumoured'", entry.title, confidence)
+        confidence = "rumoured"
     if confidence == "confirmed" and not config.is_official_url(brand.name, entry.source_url):
         logger.warning("Curated %r claims 'confirmed' but %s is not an official %s domain: stored as 'reported'",
                        entry.title, entry.source_url, brand.name)
@@ -122,7 +127,7 @@ def import_entry(conn: sqlite3.Connection, config: SourcesConfig, entry: Curated
         status=entry.status, product_url=entry.product_url)
     with conn:
         le_id, created = store_candidate(
-            conn, brand_id, cand, source_url=entry.source_url, source_type="curated", source_id=CURATED_SOURCE_ID,
+            conn, brand_id, cand, source_url=entry.source_url, source_type=entry.source_type, source_id=CURATED_SOURCE_ID,
             confidence=confidence, india_flag=None, announce_date=cand.announce_date, now=now, origin="curated")
     return le_id, created, confidence
 

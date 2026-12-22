@@ -18,6 +18,14 @@ python -m tools.add_url ... --save                                              
 ```
 The tool never fetches the URL. Size, INR price, reference and sale date are used only when the text states exactly one candidate (several = left unknown, pick with `--size/--price/--reference/--sale-date`); the evidence quote is an exact phrase from your text. `confirmed` is lowered to `reported` off the brand's own domain. After `--save`, commit and push `curated_releases.json`; the scheduled job imports it and sends the alert.
 
+## Logging community talk (Reddit, forums)
+Watch Hunter does not read Reddit automatically (its robots.txt blocks automated access; only the official API is allowed and that needs Reddit's approval). Read the thread yourself, copy the relevant text, then:
+```
+python -m tools.add_url --community --url https://www.reddit.com/r/<sub>/comments/<id>/<slug>/ --brand Casio \
+    --title "<watch name as people call it>" --text-file thread.txt --save
+```
+`--community` stores it with source type `community` and confidence **`rumoured`**, always (the importer enforces this even if you write `confirmed` by hand). If an official or news source later confirms the same watch, the record merges and its confidence goes up. Quote only what the thread says; a number someone mentions in a comment is a rumour, not a fact. Do not paste usernames or personal details.
+
 ## Option 1: edit `curated_releases.json` (reviewed in git)
 ```json
 {
