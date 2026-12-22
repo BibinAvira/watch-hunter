@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 from dataclasses import dataclass
 
-from database import Database
+from database import Database, StockStatus
 from discovery.coming_soon import ComingSoon, detect, find_countdown_target
-from editions.extract import analyse
-from editions.pipeline import ItemText, now_text, record_item
+from editions.extract import analyse, find_references
+from editions.pipeline import Candidate, now_text, store_candidate
 from intel.config import SourceConfig, SourcesConfig
 from intel.http import PoliteClient, PoliteFetchError
 from intel.timeutil import parse_utc, to_utc_text
@@ -122,6 +123,39 @@ def _availability(item: CatalogueItem) -> str:
 
 # ----------------------------------------------------------------------- pollers
 
+def _record_store_limited(conn, source: SourceConfig, item: CatalogueItem, brand_id, confidence: str, occurred: str | None,
+                          cs: ComingSoon | None, sale_date: str | None, sale_utc: str | None, baseline: bool) -> int:
+    """Record a limited edition sold in a brand store. Returns 1 if a new edition was created.
+
+    For a store product the product title IS the edition's name, the store's own price is its price, and the size is read
+    from the description only when it states exactly one. On the baseline poll only products that are live now (in stock or
+    pre-order) are recorded: old sold-out catalogue entries say nothing about what is happening today.
+    """
+    text = re.sub(r"\s+", " ", f"{item.title}. {item.body_text}").strip()
+    signals = analyse(text)
+    if not signals.is_limited:
+        return 0
+    live = item.status is StockStatus.IN_STOCK or cs is not None
+    if baseline and not live:
+        return 0
+    sizes = [f for f in signals.sizes]
+    size = sizes[0].value if len(sizes) == 1 else None
+    refs = find_references(item.title)
+    quote = next((q for q in ([f.quote for f in sizes] + signals.quotes) if q and q in text), item.title)
+    notes = None if len(sizes) <= 1 else "The description gives several piece counts; edition size left unknown"
+    status = "on_sale" if item.status is StockStatus.IN_STOCK and cs is None else None
+    cand = Candidate(
+        title=item.title, model=None, reference=refs[0] if len(refs) == 1 else None, size=size,
+        price=item.price if item.price and item.price > 0 else None, sale_date=sale_date, quote=quote[:500], notes=notes,
+        sale_datetime_utc=sale_utc, sale_channel="brand_site" if confidence == "confirmed" else "retailer",
+        announce_date=occurred, status=status, product_url=item.url)
+    with conn:
+        _, created = store_candidate(
+            conn, brand_id, cand, source_url=item.url, source_type="official" if confidence == "confirmed" else "retailer",
+            source_id=source.id, confidence=confidence, india_flag=None, announce_date=occurred, now=now_text())
+    return int(created)
+
+
 def poll_shopify(db: Database, config: SourcesConfig, client: PoliteClient, source: SourceConfig,
                  scraper_factory=None) -> PollResult:
     conn = db.conn
@@ -164,12 +198,9 @@ def poll_shopify(db: Database, config: SourcesConfig, client: PoliteClient, sour
                        f"{'Pre-order' if cs.kind == 'preorder' else 'Coming soon'} ({cs.evidence}){when}")
             result.coming_soon += 1
 
-        if is_new and analyse(item.title + ". " + item.body_text).is_limited:
-            out = record_item(conn, config, ItemText(
-                source_id=source.id, source_type="official" if confidence == "confirmed" else "retailer", url=item.url,
-                title=item.title, text=item.body_text, brand_hint=source.brand, published_at=occurred,
-                product_url=item.url, sale_date=sale_date, sale_datetime_utc=sale_utc))
-            result.limited_created += len(out.created)
+        if is_new:
+            result.limited_created += _record_store_limited(
+                conn, source, item, brand_id, confidence, occurred, cs, sale_date, sale_utc, baseline)
 
     if source.auto_watch and not baseline and fresh_products:
         result.watched = auto_watch(db, source.brand, fresh_products, scraper_factory)

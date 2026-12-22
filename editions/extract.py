@@ -20,7 +20,8 @@ _SIZE_PATTERNS = [
     re.compile(rf"\b{_NUM}[\s-]+(?:piece|pcs|unit)s?[\s-]+(?:limited|edition|run)", re.I),
     re.compile(rf"\bonly\s+{_NUM}\s+(?:pieces?|watches|units?|examples?)", re.I),
     re.compile(rf"\b(?:one\s+of|no\.?\s*\d+\s*(?:of|/))\s*{_NUM}\b", re.I),
-    re.compile(r"\b\d{1,5}\s*/\s*(\d{2,5})\b(?=\s*(?:pieces|numbered|edition|limited)?)", re.I),
+    # "123/500" serial numbers, but not "1/20 second" chronograph precision or "1/100 mm" style fractions
+    re.compile(r"\b\d{1,5}\s*/\s*(\d{2,5})\b(?!\s*(?:seconds?|secs?|minutes?|hours?|mm|cm|m\b|bar|atm|inch|sec\b))", re.I),
 ]
 _WORD_SIZES = {"ten": 10, "twenty": 20, "fifty": 50, "hundred": 100, "four": 4, "five": 5, "six": 6, "eight": 8}
 _WORD_SIZE = re.compile(r"limited\s+to\s+(%s)\s+(?:pieces?|watches|units?)" % "|".join(_WORD_SIZES), re.I)

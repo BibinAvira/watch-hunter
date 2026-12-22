@@ -293,3 +293,112 @@ def test_releases_endpoint_shows_detail(setup, settings):
     with TestClient(create_app(settings)) as client:
         item = client.get("/releases").json()["items"][0]
     assert item["detail"] == "price unknown" and item["confidence"] == "confirmed"
+
+
+# ---- store products: name, price, size and liveness come from the store ------------------
+
+def _limited(base, **kw):
+    return base | {"id": kw.pop("id", 555), "handle": kw.pop("handle", "ltd"), "title": kw.pop("title", "Synthetic Test Edition - ZZ1234J1"),
+                   "tags": [], "body_html": kw.pop("body", "<p>Limited to 250 pieces.</p>")} | kw
+
+
+def _in_stock(product, available=True):
+    out = json.loads(json.dumps(product))
+    for v in out["variants"]:
+        v["available"] = available
+    return out
+
+
+def test_store_limited_edition_uses_store_title_price_and_reference(setup):
+    db = setup
+    base = DWC_DATA["products"][0]
+    poll_shopify(db, CONFIG, Client(shop(DWC.url, [base])), DWC)
+    ltd = _limited(_in_stock(base))
+    ltd["variants"][0]["price"] = "24995.00"
+    poll_shopify(db, CONFIG, Client(shop(DWC.url, [base, ltd])), DWC)
+    row = db.conn.execute("SELECT * FROM limited_editions").fetchone()
+    assert row["title"] == "Synthetic Test Edition - ZZ1234J1" and row["reference"] == "ZZ1234J1"
+    assert row["edition_size"] == 250 and row["price_inr"] == 24995.0 and row["status"] == "on_sale"
+    assert row["sale_channel"] == "brand_site" and row["product_url"].endswith("/products/ltd")
+    assert db.conn.execute("SELECT COUNT(*) FROM limited_editions").fetchone()[0] == 1   # one record per product
+
+
+def test_several_piece_counts_leave_size_unknown(setup):
+    db = setup
+    base = DWC_DATA["products"][0]
+    poll_shopify(db, CONFIG, Client(shop(DWC.url, [base])), DWC)
+    ltd = _limited(_in_stock(base), body="<p>Limited to 250 pieces in steel and limited to 100 pieces in gold.</p>")
+    poll_shopify(db, CONFIG, Client(shop(DWC.url, [base, ltd])), DWC)
+    row = db.conn.execute("SELECT edition_size, notes FROM limited_editions").fetchone()
+    assert row["edition_size"] is None and "several piece counts" in row["notes"]
+
+
+def test_baseline_skips_old_sold_out_limited_but_keeps_live_ones(setup):
+    db = setup
+    base = DWC_DATA["products"][0]
+    live = _limited(_in_stock(base), id=1, handle="live", title="Live Synthetic LE - AA1111J1")
+    gone = _limited(_in_stock(base, available=False), id=2, handle="gone", title="Old Synthetic LE - BB2222J1")
+    r = poll_shopify(db, CONFIG, Client(shop(DWC.url, [live, gone])), DWC)
+    assert r.baseline and r.limited_created == 1
+    assert [x["title"] for x in db.conn.execute("SELECT title FROM limited_editions")] == ["Live Synthetic LE - AA1111J1"]
+
+
+def test_chronograph_fractions_are_not_edition_sizes():
+    from editions.extract import find_sizes
+    assert find_sizes("Chronograph up to 12 hours in 1/20 second increments, 1/100 second timer") == []
+    assert [f.value for f in find_sizes("Serial number 123/500 engraved")] == [500]
+
+
+# ---- Titan: one failing article must not discard the rest ---------------------------------
+
+def _titan():
+    """A tiny listing page linking to the two recorded press releases."""
+    src = next(s for s in CONFIG.sources if s.id == "titan-news")
+    base = "https://www.titancompany.in/news/"
+    links = [base + "titan-launches-india-first-flying-tourbillon-timepiece", base + "titan-launches-stellar-20-cosmic-inspired-watch-collection"]
+    listing = "".join(f'<a href="{u}">x</a>' for u in links).encode()
+    good = (FIX / "titan-news/www_titancompany_in_news_titan_launches_stellar_20_cosmic_inspired_watch_collection.html").read_bytes()
+    return src, listing, links, good
+
+
+def test_titan_article_failure_is_skipped_not_fatal(setup):
+    from intel.run import poll_titan
+    db = setup
+    src, listing, links, good = _titan()
+    assert len(links) >= 2
+    routes = {src.url: listing} | {u: PoliteFetchError("connection dropped") for u in links} | {links[1]: good}
+    poll_titan(db.conn, CONFIG, Client(routes), src)          # does not raise: the good article was kept
+    status = db.conn.execute("SELECT last_status, consecutive_failures FROM sources WHERE id = 'titan-news'").fetchone()
+    assert status["consecutive_failures"] == 0 and "skipped" in status["last_status"]
+    assert db.conn.execute("SELECT COUNT(*) FROM news_items WHERE source_id = 'titan-news'").fetchone()[0] == 1
+
+
+def test_titan_all_articles_failing_fails_the_poll(setup):
+    from intel.run import poll_titan
+    src, listing, links, _ = _titan()
+    with pytest.raises(PoliteFetchError):
+        poll_titan(setup.conn, CONFIG, Client({src.url: listing} | {u: PoliteFetchError("x") for u in links}), src)
+
+
+def test_titan_refusal_is_never_worked_around(setup):
+    from intel.http import AccessDenied
+    from intel.run import poll_titan
+    src, listing, links, _ = _titan()
+    with pytest.raises(AccessDenied):
+        poll_titan(setup.conn, CONFIG, Client({src.url: listing} | {u: AccessDenied("403") for u in links}), src)
+
+
+def test_migration_0006_removes_old_store_records_but_keeps_news(db):
+    sync_brands(db.conn, CONFIG)
+    sync_sources(db.conn, CONFIG)
+    c = db.conn
+    c.execute("INSERT INTO limited_editions (title, confidence, status, created_at, updated_at) VALUES ('old store guess','confirmed','announced','2026','2026')")
+    c.execute("INSERT INTO limited_editions (title, confidence, status, created_at, updated_at) VALUES ('from news','reported','announced','2026','2026')")
+    c.execute("INSERT INTO limited_edition_sources (limited_edition_id, source_url, source_type, source_id, fetched_at) VALUES (1,'https://s/a','official','seiko-in-shopify','2026')")
+    c.execute("INSERT INTO limited_edition_sources (limited_edition_id, source_url, source_type, source_id, fetched_at) VALUES (2,'https://n/a','news','ablogtowatch-rss','2026')")
+    c.execute("INSERT INTO catalogue_snapshots (source_id, handle_or_url, first_seen_at, last_seen_at, raw_json) VALUES ('seiko-in-shopify','h','2026','2026','{}')")
+    c.commit()
+    sql = (Path(__file__).resolve().parent.parent / "database/migrations/0006_reset_store_discovery.sql").read_text()
+    c.executescript(sql)
+    assert [r[0] for r in c.execute("SELECT title FROM limited_editions")] == ["from news"]
+    assert c.execute("SELECT COUNT(*) FROM catalogue_snapshots").fetchone()[0] == 0

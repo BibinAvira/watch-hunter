@@ -30,7 +30,7 @@ from editions.alerts import send_new_limited_edition_alerts
 from editions.pipeline import ItemText, record_item
 from intel.config import SourceConfig, SourcesConfig, load_sources
 from intel.source_health import send_source_health_alerts
-from intel.http import PoliteClient, PoliteFetchError
+from intel.http import AccessDenied, PoliteClient, PoliteFetchError
 from intel.timeutil import format_ist, parse_utc, utc_now
 from intel.notify import build_notifiers
 
@@ -96,13 +96,25 @@ def poll_titan(conn, config, client: PoliteClient, source: SourceConfig) -> tupl
         if not links:
             break
     items = []
-    for url in fresh[: TITAN_BACKFILL_ARTICLES if first_run else MAX_TITAN_ARTICLES_PER_RUN]:
-        page = client.get(url, accept="text/html")
+    failed: list[str] = []
+    wanted = fresh[: TITAN_BACKFILL_ARTICLES if first_run else MAX_TITAN_ARTICLES_PER_RUN]
+    for url in wanted:
+        try:
+            page = client.get(url, accept="text/html")
+        except AccessDenied:
+            raise  # the site said no: stop, never retry or evade
+        except PoliteFetchError as exc:
+            # One article failing must not throw away the rest. It is not stored, so the next run retries it.
+            logger.warning("Titan article skipped (will retry next run): %s: %s", url, exc)
+            failed.append(url)
+            continue
         item = parse_titan_article(page.text, url, source.id)
         if item:
             items.append(item)
+    if wanted and failed and not items and len(failed) == len(wanted):
+        raise PoliteFetchError(f"Every Titan article request failed ({len(failed)})")
     counts = _process(conn, config, items)
-    record_poll(conn, source.id, ok=True, status=f"{len(items)} new article(s)")
+    record_poll(conn, source.id, ok=True, status=f"{len(items)} new article(s)" + (f", {len(failed)} skipped" if failed else ""))
     return counts
 
 

@@ -255,3 +255,10 @@ You asked for announcements and limited editions before analytics, so the build 
 
 ### Add-by-URL helper (done)
 `python -m tools.add_url` (see `docs/CURATED.md`): turns text you copied from a page you opened yourself into a validated curated entry. Never fetches the URL. Ambiguous values stay unknown; evidence quotes are exact substrings. Tests: `tests/test_add_url.py` (synthetic text, labelled).
+
+### Fixes after the first live run (done)
+The first real `watch-intel` run showed two problems, both fixed:
+* **Store products were mis-recorded as news.** The Seiko store gave 58 "limited editions" from 325 products, with junk names ("Seiko Watch India Pvt Ltd"), duplicates and old sold-out stock. Store products are now recorded directly: the product title is the name, the store's price is the price, the reference comes from the title, and the size is used only when the description states exactly one (several = unknown, with a note). On the baseline poll only live products (in stock or pre-order) are recorded; in-stock ones start as `on_sale`. Real Seiko result: 29 editions, real names/prices/references, no duplicates.
+* **Chronograph precision read as edition size.** "1/20 second" and "1/100 second" were parsed as serial numbers "x of 20/100". They no longer are.
+* **One failing Titan article no longer fails the whole poll.** The article is skipped and retried next run; only if every article fails (or the site refuses, 401/403/429, which is never worked around) does the poll fail.
+* **Migration `0006_reset_store_discovery.sql`** (data repair, no schema change) deletes the editions/news rows the old logic created from the Shopify stores and clears those stores' snapshots so the next poll re-baselines with the corrected rules. News, Titan and curated editions are untouched. This is the one place a migration deletes data; it only removes rows Watch Hunter itself generated on 2026-12-22.
