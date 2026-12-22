@@ -69,13 +69,6 @@ Changes and additions, with reasons:
 
 Nothing in `products` or `stock_history` is altered. Brand linkage for Phase 1 products is a join on `products.brand = brands.name COLLATE NOCASE`.
 
-## 4. Confidence rules (`intel/confidence.py`)
-
-- `sources.json` gives each source a `trust`: `official` | `retailer` | `news` | `community`, plus `official_domains` per brand.
-- `confirmed` requires at least one source whose URL host is in that brand's official domains. `reported` requires a retailer or news source. `rumoured` is community-only.
-- Merging only ever **raises** confidence, and never lowers it automatically.
-- A curated or admin entry states its own confidence. If it claims `confirmed` but its `source_url` is not on the brand's official domains, it is stored as `reported` and a warning is logged. This keeps "confirmed" meaningful.
-
 ## 5. Features, with reuse
 
 ### 5.1 Discovery

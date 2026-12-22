@@ -2,15 +2,6 @@
 
 Every source in `sources.json` was checked on **2026-12-21** before use. A source can only be `enabled` if it has a `verified_on` date (the config loader refuses otherwise).
 
-What "verified" means here:
-
-1. **Exists and is reachable**, fetched with the project's polite client (honest User-Agent, `robots.txt` obeyed, 3 s between requests per host).
-2. **`robots.txt` allows** the URL we use.
-3. **Terms read for scraping clauses.** I searched each site's terms page for words like scrape, crawl, spider, robot, data mining. This is a keyword check, not legal advice.
-4. A real response was recorded as a fixture in `tests/fixtures/<source-id>/` (URL, fetch time and SHA-256 in `manifest.json`).
-
-Finding the right URLs came from web search results, not guesses.
-
 ## Enabled
 
 | Source id | Type | What | robots.txt | Terms | Notes |
